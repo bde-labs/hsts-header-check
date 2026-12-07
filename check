@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+python3 -B -m unittest discover -s tests -t .
+python3 -B - <<'PY'
+import subprocess
+import sys
+from tests.expected import EXPECTED
+
+for sample, code in [('clean-preload', 0), ('duplicate-max-age', 1)]:
+    result = subprocess.run([sys.executable, '-B', '-m', 'hsts_header_check', 'samples/' + sample + '.txt', '--scheme', 'https', '--host', 'a.example'], capture_output=True, text=True)
+    assert (result.returncode, result.stdout, result.stderr) == (code, EXPECTED[sample], '')
+result = subprocess.run([sys.executable, '-B', '-m', 'hsts_header_check'], capture_output=True, text=True)
+assert (result.returncode, result.stdout, result.stderr) == (2, '', 'hsts-header-check: arguments\n')
+PY
+if find . \( -name __pycache__ -o -type l \) -print | grep -q .; then
+    exit 1
+fi
